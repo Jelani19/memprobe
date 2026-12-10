@@ -13,11 +13,10 @@
  *
  *  WRITE one CSV row per stride:   stride_bytes,ns_per_access,reps
  * ======================================================================== */
-#define _POSIX_C_SOURCE 200809L
 #include "memprobe.h"
 #include <stdlib.h>
 
-#define LINE_BUF_BYTES (256u * 1024u * 1024u) /* 256 MiB: larger than LLC */
+#define LINE_BUF_BYTES (64u * 1024u * 1024u)
 #define LINE_MIN_ACCESSES 2000000u
 
 int cmd_line(const char *csv_path) {
@@ -27,8 +26,8 @@ int cmd_line(const char *csv_path) {
     }
 
     size_t buf_size = LINE_BUF_BYTES;
-    void *buf = NULL;
-    if (posix_memalign(&buf, 4096, buf_size) != 0 || !buf) {
+    void *buf = alloc_aligned(4096, buf_size);
+    if (!buf) {
         if (csv) {
             fclose(csv);
         }
@@ -36,14 +35,17 @@ int cmd_line(const char *csv_path) {
     }
 
     for (size_t stride = 4; stride <= 1024; stride <<= 1) {
-        size_t n_nodes = buf_size / stride;
+        if (buf_size <= sizeof(void *)) {
+            continue;
+        }
+        size_t n_nodes = (buf_size - sizeof(void *)) / stride + 1;
         if (n_nodes < 2) {
             continue;
         }
 
         void *start = build_chain(buf, n_nodes, stride);
         if (!start) {
-            free(buf);
+            free_aligned(buf);
             if (csv) {
                 fclose(csv);
             }
@@ -62,7 +64,7 @@ int cmd_line(const char *csv_path) {
         }
     }
 
-    free(buf);
+    free_aligned(buf);
     if (csv) {
         fclose(csv);
     }
