@@ -114,3 +114,9 @@ Because all three runners are shared virtual machines (Microsoft VT-x hypervisor
 - Null, L., & Lobur, J. (2019). *The Essentials of Computer Organization and Architecture* (5th ed., Section 6.4). Jones & Bartlett Learning.
 - Sattolo, S. (1986). An algorithm to generate a random cyclic permutation. *Information Processing Letters*, 22(6), 315–317.
 - Committed repository artifacts (`Jelani19/memprobe`, Run #11, `2026-12-10T03:07:39Z`, commit `c7e1dc352a23ff7dece55b6d127cbc952430508c`): `data/x86_64-linux/{line.csv,levels.csv,machine.txt}`, `data/arm64-linux/{line.csv,levels.csv,machine.txt}`, and `data/arm64-apple/{line.csv,levels.csv,machine.txt}`.
+mkdir -p figures
+# Move x86_64-linux.png, arm64-linux.png, and arm64-apple.png into figures/
+git status
+git add REPORT.md figures/x86_64-linux.png figures/arm64-linux.png figures/arm64-apple.png
+git commit -m "Add REPORT.md and architecture plots under figures/"
+git push origin main
