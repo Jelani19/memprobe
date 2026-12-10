@@ -17,17 +17,69 @@
  *  (cycles = ns * assumed_GHz; state the frequency you assumed in REPORT.md)
  * ======================================================================== */
 #include "memprobe.h"
+#include <stdio.h>
 #include <stdlib.h>
+
+#define LEVELS_MIN_WS 1024u
+#define LEVELS_MAX_WS (256u * 1024u * 1024u)
+#define LEVELS_STRIDE 64u
+#define LEVELS_MIN_ACCESSES 2000000u
+#define LEVELS_MAX_ACCESSES 16000000u
+#define ASSUMED_GHZ 2.5
 
 int cmd_levels(const char *csv_path) {
     FILE *csv = open_csv(csv_path,
         "working_set_bytes,ns_per_access,cycles_per_access,reps");
-    if (csv_path && !csv) return 1;
+    if (csv_path && !csv) {
+        return 1;
+    }
 
-    /* TODO: for ws = 1024; ws <= 256MiB; ws *= 1.25 ... */
-    (void)csv;
+    void *buf = alloc_aligned(4096, LEVELS_MAX_WS);
+    if (!buf) {
+        if (csv) fclose(csv);
+        return 1;
+    }
 
-    fprintf(stderr, "cmd_levels: not implemented yet\n");
+    for (size_t ws = LEVELS_MIN_WS; ws <= LEVELS_MAX_WS; ) {
+        size_t n_nodes = ws / LEVELS_STRIDE;
+        if (n_nodes >= 2) {
+            void *start = build_chain(buf, n_nodes, LEVELS_STRIDE);
+            if (!start) {
+                free_aligned(buf);
+                if (csv) fclose(csv);
+                return 1;
+            }
+
+            size_t reps = n_nodes * 8;
+            if (reps < LEVELS_MIN_ACCESSES) {
+                reps = LEVELS_MIN_ACCESSES;
+            } else if (reps > LEVELS_MAX_ACCESSES) {
+                reps = LEVELS_MAX_ACCESSES;
+            }
+
+            double ns = chase_ns_per_access(start, reps);
+            double cycles = ns * ASSUMED_GHZ;
+
+            printf("%zu,%.4f,%.4f,%zu\n", ws, ns, cycles, reps);
+            if (csv) {
+                fprintf(csv, "%zu,%.4f,%.4f,%zu\n", ws, ns, cycles, reps);
+            }
+        }
+
+        if (ws == LEVELS_MAX_WS) {
+            break;
+        }
+        size_t next_ws = ws + (ws / 4);
+        if (next_ws <= ws) {
+            next_ws = ws + 1;
+        }
+        if (next_ws > LEVELS_MAX_WS) {
+            next_ws = LEVELS_MAX_WS;
+        }
+        ws = next_ws;
+    }
+
+    free_aligned(buf);
     if (csv) fclose(csv);
-    return 1;
+    return 0;
 }
