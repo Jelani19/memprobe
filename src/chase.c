@@ -3,6 +3,7 @@
  *
  *  Two functions. Everything else in the repository already works.
  * ======================================================================== */
+#define _POSIX_C_SOURCE 199309L
 #include "memprobe.h"
 #include <stdlib.h>
 #include <time.h>
@@ -11,7 +12,6 @@ static double now_sec(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
-
 }
 /* -----------------------------------------------------------------------
  *  TODO 1 -- build_chain
