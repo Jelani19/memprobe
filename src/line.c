@@ -13,6 +13,7 @@
  *
  *  WRITE one CSV row per stride:   stride_bytes,ns_per_access,reps
  * ======================================================================== */
+#define _POSIX_C_SOURCE 200809L
 #include "memprobe.h"
 #include <stdlib.h>
 
