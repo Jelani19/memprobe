@@ -14,6 +14,7 @@
  *  WRITE one CSV row per stride:   stride_bytes,ns_per_access,reps
  * ======================================================================== */
 #include "memprobe.h"
+#include <stdio.h>
 #include <stdlib.h>
 
 #define LINE_BUF_BYTES (64u * 1024u * 1024u)
