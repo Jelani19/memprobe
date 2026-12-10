@@ -5,7 +5,14 @@
  * ======================================================================== */
 #include "memprobe.h"
 #include <stdlib.h>
+#include <time.h>
 
+static double now_sec(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
+
+}
 /* -----------------------------------------------------------------------
  *  TODO 1 -- build_chain
  *
@@ -28,8 +35,43 @@
  *  RETURNS: a pointer to any node in the cycle (the starting point).
  * -------------------------------------------------------------------- */
 void *build_chain(void *buf, size_t n_nodes, size_t stride) {
-    (void)buf; (void)n_nodes; (void)stride;
-    return NULL;   /* <-- replace */
+    if (!buf || n_nodes == 0) {
+        return NULL;
+    }
+
+    char *base = (char *)buf;
+    if (n_nodes == 1) {
+        *(void **)base = base;
+        return base;
+    }
+
+    size_t *idx = malloc(n_nodes * sizeof(size_t));
+    if (!idx) {
+        return NULL;
+    }
+
+    for (size_t i = 0; i < n_nodes; i++) {
+        idx[i] = i;
+    }
+
+    /* Sattolo's algorithm: pick j strictly less than i so all nodes form 1 cycle */
+    for (size_t i = n_nodes - 1; i > 0; i--) {
+        size_t j = (size_t)rand() % i;
+        size_t tmp = idx[i];
+        idx[i] = idx[j];
+        idx[j] = tmp;
+    }
+
+    /* Link idx[0] -> idx[1] -> ... -> idx[n_nodes - 1] -> idx[0] */
+    for (size_t i = 0; i < n_nodes; i++) {
+        void **curr = (void **)(base + idx[i] * stride);
+        void *next = (void *)(base + idx[(i + 1) % n_nodes] * stride);
+        *curr = next;
+    }
+
+    void *start = (void *)(base + idx[0] * stride);
+    free(idx);
+    return start;
 }
 
 /* -----------------------------------------------------------------------
@@ -62,6 +104,39 @@ void *build_chain(void *buf, size_t n_nodes, size_t stride) {
  *     get to the true cost. An average measures the noise too.
  * -------------------------------------------------------------------- */
 double chase_ns_per_access(void *start, size_t n_accesses) {
-    (void)start; (void)n_accesses;
-    return 0.0;   /* <-- replace */
+    if (!start || n_accesses == 0) {
+        return 0.0;
+    }
+
+    /* 1. Warm up: walk one full cycle once before timing */
+    void *w = start;
+    do {
+        w = *(void **)w;
+    } while (w != start);
+    __asm__ volatile("" : : "r"(w) : "memory");
+
+    /* 2. Repeat at least 5 times and keep the minimum ns/access */
+    const int trials = 7;
+    double best_ns = 0.0;
+
+    for (int t = 0; t < trials; t++) {
+        void *p = start;
+        size_t n = n_accesses;
+
+        double t0 = now_sec();
+        while (n--) {
+            p = *(void **)p;
+        }
+        double t1 = now_sec();
+
+        /* 3. Stop the compiler from optimizing away the pointer chase */
+        __asm__ volatile("" : : "r"(p) : "memory");
+
+        double ns = ((t1 - t0) * 1e9) / (double)n_accesses;
+        if (t == 0 || ns < best_ns) {
+            best_ns = ns;
+        }
+    }
+
+    return best_ns;
 }
